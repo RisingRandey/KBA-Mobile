@@ -1,39 +1,40 @@
-# К&Б Камеры — Android prototype
+# KBA Mobile 1.0.0
 
-Нативный Android-прототип на Kotlin + Jetpack Compose.
+Native Android client prototype upgraded into the first connected CCTV build. Kotlin + Jetpack Compose.
 
-## Что уже есть
-- экран списка магазинов;
-- поиск по номеру, городу и региону;
-- фильтр по территории;
-- карточка магазина;
-- экран камер с демонстрационными заглушками.
+## Included
 
-## Важно
-Приложение пока работает **только на демонстрационных данных**. Внутренний API, авторизация и загрузка кадров не подключены. В HAR обнаружен нестандартный механизм авторизации. До подключения мобильного клиента необходимо получить подтверждение владельца системы/ИТ и согласовать официальный безопасный способ доступа. Не добавляйте пароли, токены или персональные данные в репозиторий и конфигурацию сборки.
+- Corporate login via `POST /api/check_auth/`.
+- Encrypted local storage for the returned account identity (`user_id`, `user_group`). Password is not stored.
+- Authenticated API requests with the same JSON-shaped `Authorization` header observed in the supplied browser traffic.
+- Store directory with pagination (`page`, `size`), local search across loaded results and territory chips.
+- Store detail with latest screenshot per camera, camera grid and enlarged image dialog.
+- Automatic screenshot refresh: 10 / 20 / 30 / 60 seconds.
+- Settings, refresh toggle and logout.
+- Screenshot requests include the account Authorization header; image disk and memory caches are disabled.
 
-## Сборка APK через Codemagic
+## API endpoints used
 
-В корне проекта уже добавлен `codemagic.yaml`. Он:
-1. запускает Linux-сборку в Codemagic;
-2. использует Java 17;
-3. загружает Gradle 8.9 на время сборки (Gradle Wrapper в архив не включён);
-4. выполняет `clean :app:assembleDebug`;
-5. публикует APK как build artifact.
+Base API: `https://kba.krasnoe-beloe.ru:1082/api/`
 
-### Как запустить
-1. Создайте аккаунт на [Codemagic](https://codemagic.io/).
-2. Создайте приватный репозиторий на GitHub и загрузите туда **содержимое** этой папки (в корне репозитория должны лежать `codemagic.yaml`, `settings.gradle.kts` и `app/`).
-3. В Codemagic выберите Add application и подключите этот GitHub-репозиторий.
-4. Выберите конфигурацию по `codemagic.yaml` / workflow `android-debug-apk`.
-5. Запустите сборку (Start new build).
-6. После успешной сборки откройте страницу билда и скачайте APK из раздела Artifacts.
-7. Перенесите APK на Android-телефон и установите. Android может попросить разрешить установку приложений из выбранного источника.
+- `POST check_auth/` with JSON `{ "login": "...", "password": "..." }`
+- `GET video_analytics_cctv_paginatios/?page=1&size=30`
+- `GET analytics/cctv_screenshots_latest/{storeNumber}/`
 
-Если Codemagic предложит выбрать тип проекта, выбирайте Android / Native Android. Не выбирайте Flutter.
+Screenshot path prefix: `https://kba.krasnoe-beloe.ru:1083`.
 
-## Что получится
-Сейчас собирается debug APK для личной установки и проверки интерфейса. Это не релизная подписанная сборка для Google Play.
+The app intentionally does not implement other write operations or camera-control actions. It uses only the signed-in user's own identity returned by the login endpoint. The server-side Authorization scheme observed in the HAR is not a cryptographically strong user credential; this should be reviewed by corporate IT/security before wider deployment.
 
-## Подключение реальных данных
-После подтверждения от владельца системы/ИТ можно отдельно реализовать авторизацию официальным способом, загрузку списка магазинов, фильтры и получение последних кадров камер. Никакие учётные данные из HAR в проект не перенесены.
+## Build
+
+Open in Android Studio or use Codemagic with `codemagic.yaml`. Java and Kotlin targets are both JVM 17. Debug APK output:
+
+`app/build/outputs/apk/debug/app-debug.apk`
+
+## Network notes
+
+The API and image hosts use non-standard ports. Access may require the corporate network or VPN. The live image endpoint on port 3001 is deliberately not enabled in this build because its URL and access requirements have not been verified. This version refreshes the latest JPEG screenshots instead.
+
+## Important security note
+
+The original HAR shared during development contained a login password and session-related data. Revoke the exposed session and change that password if this has not already been done. Do not commit credentials, session IDs, or employee personal data to source control.
